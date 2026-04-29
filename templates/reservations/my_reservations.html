@@ -1,0 +1,64 @@
+{% extends "hall/base.html" %}
+{% block content %}
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+      <h1 class="h4 mb-1">My reservations</h1>
+      <div class="text-body-secondary">Track status, download receipts, and view your calendar.</div>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'reservations:calendar' %}"><i class="bi bi-calendar3"></i> View calendar</a>
+  </div>
+
+  <div class="card app-card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Reference</th>
+            <th>Hall</th>
+            <th>Date</th>
+            <th>Time</th>
+            <th>Purpose</th>
+            <th>Status</th>
+            <th class="text-end">Total</th>
+            <th>Pay</th>
+            <th>Receipt</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in reservations %}
+            <tr>
+              <td class="fw-semibold">{{ r.booking_reference }}</td>
+              <td>{{ r.hall.name }}</td>
+              <td>{{ r.booking_date }}</td>
+              <td>{{ r.start_time }} – {{ r.end_time }}</td>
+              <td><span class="badge text-bg-secondary">{{ r.get_purpose_display }}</span></td>
+              <td>
+                {% if r.status == "APPROVED" %}
+                  <span class="badge text-bg-success">{{ r.get_status_display }}</span>
+                {% elif r.status == "PENDING" %}
+                  <span class="badge text-bg-warning">{{ r.get_status_display }}</span>
+                {% elif r.status == "REJECTED" %}
+                  <span class="badge text-bg-danger">{{ r.get_status_display }}</span>
+                {% else %}
+                  <span class="badge text-bg-light text-dark">{{ r.get_status_display }}</span>
+                {% endif %}
+              </td>
+              <td class="text-end">₦{{ r.total_cost }}</td>
+              <td>
+                {% if r.status == "PENDING" and r.total_cost %}
+                  <a class="btn btn-success btn-sm" href="{% url 'payments:start_reservation_payment' r.booking_reference %}"><i class="bi bi-credit-card"></i> Pay</a>
+                {% else %}
+                  <span class="text-body-secondary small">—</span>
+                {% endif %}
+              </td>
+              <td><a class="btn btn-outline-primary btn-sm" href="{% url 'reservations:receipt_pdf' r.booking_reference %}"><i class="bi bi-filetype-pdf"></i> PDF</a></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="9" class="text-body-secondary p-4">No reservations found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}
+

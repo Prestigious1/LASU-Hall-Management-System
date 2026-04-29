@@ -1,0 +1,39 @@
+{% extends "hall/base.html" %}
+{% block content %}
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+      <h1 class="h4 mb-1">Reservation calendar</h1>
+      <div class="text-body-secondary">Monthly and weekly views of reservations.</div>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'reservations:my_reservations' %}"><i class="bi bi-list-check"></i> My reservations</a>
+  </div>
+
+  <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">
+  <div class="card app-card">
+    <div class="card-body">
+      <div id="calendar"></div>
+      <div class="text-body-secondary small mt-3">
+        Tip: click an event to view details (coming next if needed).
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const calendar = new FullCalendar.Calendar(document.getElementById("calendar"), {
+        initialView: "dayGridMonth",
+        headerToolbar: {
+          left: "prev,next today",
+          center: "title",
+          right: "dayGridMonth,timeGridWeek,timeGridDay,listWeek"
+        },
+        events: "{% url 'reservations:calendar_events' %}",
+        nowIndicator: true,
+        height: "auto",
+      });
+      calendar.render();
+    });
+  </script>
+{% endblock %}
+

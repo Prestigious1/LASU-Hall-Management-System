@@ -1,0 +1,317 @@
+{% extends "hall/base.html" %}
+{% block content %}
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="card app-card overflow-hidden">
+        {% if hall_images %}
+          <div id="hallCarousel" class="carousel slide">
+            <div class="carousel-inner">
+              {% for img in hall_images %}
+                <div class="carousel-item {% if forloop.first %}active{% endif %}">
+                  <img src="{{ img.image.url }}" alt="{{ hall.name }} image {{ forloop.counter }}" style="height: 320px; object-fit: cover; width: 100%;">
+                </div>
+              {% endfor %}
+            </div>
+            <button class="carousel-control-prev" type="button" data-bs-target="#hallCarousel" data-bs-slide="prev">
+              <span class="carousel-control-prev-icon"></span>
+            </button>
+            <button class="carousel-control-next" type="button" data-bs-target="#hallCarousel" data-bs-slide="next">
+              <span class="carousel-control-next-icon"></span>
+            </button>
+          </div>
+          <div class="row g-2 p-3 pt-2">
+            {% for img in hall_images|slice:":6" %}
+              <div class="col-4">
+                <img src="{{ img.image.url }}" class="rounded border w-100" style="height:75px; object-fit:cover;" alt="">
+              </div>
+            {% endfor %}
+          </div>
+        {% elif hall.image %}
+          <img src="{{ hall.image.url }}" alt="{{ hall.name }}" style="height: 280px; object-fit: cover; width: 100%;">
+        {% endif %}
+        <div class="card-body">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+            <div>
+              <h1 class="h4 mb-1">{{ hall.name }}</h1>
+              <div class="text-body-secondary">{{ hall.faculty }} • {{ hall.building }}{% if hall.location_description %} • {{ hall.location_description }}{% endif %}</div>
+            </div>
+            <div class="d-flex gap-2 align-items-center">
+              <span class="badge text-bg-success">{{ hall.get_hall_type_display }}</span>
+            </div>
+          </div>
+
+          <div class="row g-3 mt-1">
+            <div class="col-sm-6">
+              <div class="app-card p-3">
+                <div class="text-body-secondary small">Capacity</div>
+                <div class="fs-5 fw-semibold"><i class="bi bi-people"></i> {{ hall.capacity }} students</div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="app-card p-3">
+                <div class="text-body-secondary small">Price</div>
+                <div class="fs-5 fw-semibold"><i class="bi bi-cash-coin"></i> ₦{{ hall.price_per_hour }}/hour</div>
+              </div>
+            </div>
+          </div>
+
+          {% if hall.description %}
+            <div class="mt-3">
+              <div class="fw-semibold mb-1">About this hall</div>
+              <div class="text-body-secondary">{{ hall.description|safe }}</div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+  {% if suggested_halls %}
+      <div class="mt-4">
+        <div class="d-flex justify-content-between align-items-end mb-2">
+          <h2 class="h5 mb-0">Suggested halls</h2>
+          <a class="btn btn-link btn-sm" href="{% url 'hall:hall_list' %}">See all halls</a>
+        </div>
+        <div class="row g-3">
+          {% for h in suggested_halls %}
+            <div class="col-md-6">
+              <div class="card app-card h-100">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                      <div class="fw-semibold">{{ h.name }}</div>
+                      <div class="text-body-secondary small">{{ h.faculty }} • {{ h.building }}</div>
+                    </div>
+                    <span class="badge text-bg-success">{{ h.get_hall_type_display }}</span>
+                  </div>
+                  <div class="mt-2 small">
+                    <div><i class="bi bi-people"></i> Capacity: <strong>{{ h.capacity }}</strong></div>
+                    <div><i class="bi bi-cash-coin"></i> ₦<strong>{{ h.price_per_hour }}</strong>/hour</div>
+                  </div>
+                </div>
+                <div class="card-footer bg-transparent border-0 pt-0">
+                  <a class="btn btn-outline-success w-100" href="{% url 'hall:hall_detail' h.id %}">View details</a>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+  {% endif %}
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card app-card">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h5 mb-0">Book this hall</h2>
+            {% if request.user.is_authenticated %}
+              <div class="d-flex gap-2">
+                <form method="post" action="{% url 'hall:toggle_bookmark' hall.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-outline-success btn-sm">
+                    {% if bookmarked %}<i class="bi bi-bookmark-check"></i> Bookmarked{% else %}<i class="bi bi-bookmark"></i> Bookmark{% endif %}
+                  </button>
+                </form>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="copy-link"><i class="bi bi-link-45deg"></i> Copy link</button>
+              </div>
+            {% endif %}
+          </div>
+
+          {% if not request.user.is_authenticated %}
+            <div class="alert alert-warning mb-0">
+              <a href="{% url 'users:login' %}" class="alert-link">Login</a> to reserve this hall.
+            </div>
+          {% else %}
+            <form method="post" action="{% url 'reservations:create' hall.pk %}" id="reserve-form">
+              {% csrf_token %}
+              <div class="vstack gap-3">
+                {% if form.non_field_errors %}
+                  <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                {% endif %}
+
+                <div class="fw-semibold">Event details</div>
+                <div class="vstack gap-2">
+                  <div>
+                    <label class="form-label" for="{{ form.event_name.id_for_label }}">{{ form.event_name.label }}</label>
+                    {{ form.event_name }}
+                    {% if form.event_name.errors %}<div class="text-danger small">{{ form.event_name.errors }}</div>{% endif %}
+                  </div>
+                  <div>
+                    <label class="form-label" for="{{ form.purpose.id_for_label }}">{{ form.purpose.label }}</label>
+                    {{ form.purpose }}
+                    {% if form.purpose.errors %}<div class="text-danger small">{{ form.purpose.errors }}</div>{% endif %}
+                  </div>
+                  <div>
+                    <label class="form-label" for="{{ form.attendees_count.id_for_label }}">{{ form.attendees_count.label }}</label>
+                    {{ form.attendees_count }}
+                    {% if form.attendees_count.errors %}<div class="text-danger small">{{ form.attendees_count.errors }}</div>{% endif %}
+                  </div>
+                </div>
+
+                <div class="fw-semibold">Schedule</div>
+                <div class="row g-2">
+                  <div class="col-md-4">
+                    <label class="form-label" for="{{ form.booking_date.id_for_label }}">{{ form.booking_date.label }}</label>
+                    {{ form.booking_date }}
+                    {% if form.booking_date.errors %}<div class="text-danger small">{{ form.booking_date.errors }}</div>{% endif %}
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label" for="{{ form.start_time.id_for_label }}">{{ form.start_time.label }}</label>
+                    {{ form.start_time }}
+                    {% if form.start_time.errors %}<div class="text-danger small">{{ form.start_time.errors }}</div>{% endif %}
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label" for="{{ form.end_time.id_for_label }}">{{ form.end_time.label }}</label>
+                    {{ form.end_time }}
+                    {% if form.end_time.errors %}<div class="text-danger small">{{ form.end_time.errors }}</div>{% endif %}
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label" for="{{ form.duration_type.id_for_label }}">{{ form.duration_type.label }}</label>
+                    {{ form.duration_type }}
+                    {% if form.duration_type.errors %}<div class="text-danger small">{{ form.duration_type.errors }}</div>{% endif %}
+                  </div>
+                </div>
+
+                <div class="fw-semibold">Facilities (optional)</div>
+                <div>
+                  <label class="form-label d-block">{{ form.facilities.label }}</label>
+                  <div class="row g-2">
+                    {% for widget in form.facilities.subwidgets %}
+                      <div class="col-12 col-md-6">{{ widget }}</div>
+                    {% endfor %}
+                  </div>
+                  <div class="form-text">Select any facilities you need; total updates automatically.</div>
+                  {% if form.facilities.errors %}<div class="text-danger small">{{ form.facilities.errors }}</div>{% endif %}
+                </div>
+                <div>
+                  <label class="form-label" for="{{ form.coupon_code.id_for_label }}">Coupon code (optional)</label>
+                  <div class="input-group">
+                    {{ form.coupon_code }}
+                    <button type="button" class="btn btn-outline-success" id="apply-coupon">Apply coupon</button>
+                  </div>
+                  <div id="coupon-feedback" class="small mt-1" aria-live="polite"></div>
+                  {% if form.coupon_code.errors %}<div class="text-danger small">{{ form.coupon_code.errors }}</div>{% endif %}
+                </div>
+
+                <div class="alert alert-secondary mb-0" id="availability">Select date/time to check availability.</div>
+                <div class="alert alert-secondary mb-0" id="cost-preview">Estimated total: ₦0.00</div>
+                <button type="submit" class="btn btn-success btn-lg w-100">
+                  <i class="bi bi-check2-circle"></i> Submit reservation
+                </button>
+              </div>
+            </form>
+
+            <script>
+              (function(){
+                const copyBtn = document.getElementById("copy-link");
+                if (copyBtn) {
+                  copyBtn.addEventListener("click", function(){
+                    navigator.clipboard.writeText(window.location.href);
+                  });
+                }
+
+                function setAlert(id, text, variant) {
+                  const el = document.getElementById(id);
+                  if (!el) return;
+                  el.className = "alert alert-" + (variant || "secondary") + " mb-0";
+                  el.textContent = text;
+                }
+
+                function checkAvailability() {
+                  const bookingDate = document.querySelector('input[name="booking_date"]')?.value;
+                  const startTime = document.querySelector('input[name="start_time"]')?.value;
+                  const endTime = document.querySelector('input[name="end_time"]')?.value;
+                  if (!bookingDate || !startTime || !endTime) return;
+
+                  fetch("{% url 'reservations:availability_api' %}?hall_id={{ hall.id }}&booking_date=" + encodeURIComponent(bookingDate) + "&start_time=" + encodeURIComponent(startTime) + "&end_time=" + encodeURIComponent(endTime))
+                    .then(r => r.json().then(j => ({ok:r.ok, j})))
+                    .then(({ok, j}) => {
+                      if (!ok) return setAlert("availability", j.message || "Availability check failed.", "warning");
+                      const variant = j.available ? "success" : "danger";
+                      setAlert("availability", j.message || (j.available ? "Available" : "Already booked"), variant);
+                    })
+                    .catch(() => setAlert("availability", "Availability check failed.", "warning"));
+                }
+
+                function selectedFacilityIds() {
+                  return Array.from(document.querySelectorAll('input[name="facilities"]:checked')).map((el) => el.value);
+                }
+
+                function updateCostPreview() {
+                  const bookingDate = document.querySelector('input[name="booking_date"]')?.value;
+                  const startTime = document.querySelector('input[name="start_time"]')?.value;
+                  const endTime = document.querySelector('input[name="end_time"]')?.value;
+                  const durationType = document.querySelector('select[name="duration_type"]')?.value || "HOUR";
+                  if (!bookingDate || !startTime || !endTime) return;
+
+                  const params = new URLSearchParams();
+                  params.set("hall_id", "{{ hall.id }}");
+                  params.set("booking_date", bookingDate);
+                  params.set("start_time", startTime);
+                  params.set("end_time", endTime);
+                  params.set("duration_type", durationType);
+                  const couponCode = document.querySelector('input[name="coupon_code"]')?.value || "";
+                  if (couponCode) params.set("coupon_code", couponCode);
+                  selectedFacilityIds().forEach((v) => params.append("facilities", v));
+
+                  fetch("{% url 'reservations:cost_preview' %}?" + params.toString())
+                    .then(r => r.json())
+                    .then(j => {
+                      const d = j.discount_amount && j.discount_amount !== "0.00" ? (" (discount ₦" + j.discount_amount + ")") : "";
+                      setAlert("cost-preview", "Estimated total: ₦" + (j.total_cost || "0.00") + d, "info");
+                    })
+                    .catch(() => {});
+                }
+
+                const applyCouponBtn = document.getElementById("apply-coupon");
+                const couponFeedback = document.getElementById("coupon-feedback");
+                if (applyCouponBtn) {
+                  applyCouponBtn.addEventListener("click", function(){
+                    const code = (document.querySelector('input[name="coupon_code"]')?.value || "").trim();
+                    if (!code) {
+                      if (couponFeedback) { couponFeedback.textContent = "Enter a coupon code first."; couponFeedback.className = "small mt-1 text-warning"; }
+                      return;
+                    }
+                    const fd = new FormData();
+                    fd.set("code", code);
+                    const csrf = document.querySelector("#reserve-form input[name=csrfmiddlewaretoken]")?.value || "";
+                    fetch("{% url 'reservations:validate_coupon' %}", { method: "POST", headers: { "X-CSRFToken": csrf }, body: fd })
+                      .then(r => r.json().then(j => ({ ok: r.ok, j })))
+                      .then(({ ok, j }) => {
+                        if (!couponFeedback) return;
+                        if (ok && j.valid) {
+                          couponFeedback.textContent = j.message || "Coupon applied.";
+                          couponFeedback.className = "small mt-1 text-success";
+                          updateCostPreview();
+                        } else {
+                          couponFeedback.textContent = j.message || "Invalid coupon.";
+                          couponFeedback.className = "small mt-1 text-danger";
+                        }
+                      })
+                      .catch(() => {
+                        if (couponFeedback) { couponFeedback.textContent = "Could not validate coupon."; couponFeedback.className = "small mt-1 text-danger"; }
+                      });
+                  });
+                }
+
+                document.addEventListener("change", function(e){
+                  const name = e.target?.name || "";
+                  if (["booking_date","start_time","end_time"].includes(name)) checkAvailability();
+                  if (["booking_date","start_time","end_time","duration_type","coupon_code"].includes(name) || name === "facilities") updateCostPreview();
+                });
+
+                const form = document.getElementById("reserve-form");
+                if (form) {
+                  form.addEventListener("submit", function(e){
+                    const ok = confirm("Confirm reservation submission?");
+                    if (!ok) e.preventDefault();
+                  });
+                }
+              })();
+            </script>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+

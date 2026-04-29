@@ -1,0 +1,130 @@
+{% extends "hall/base.html" %}
+{% load static %}
+{% block content %}
+  <div class="hero p-4 p-md-5 mb-4">
+    {% if hero_halls %}
+    <div id="heroHallCarousel" class="carousel slide carousel-fade mb-4" data-bs-ride="carousel">
+      <div class="carousel-inner rounded-4 overflow-hidden">
+        {% for hh in hero_halls %}
+          <div class="carousel-item {% if forloop.first %}active{% endif %}">
+            {% if hh.gallery_images.first %}
+              <img src="{{ hh.gallery_images.first.image.url }}" class="d-block w-100" style="height:340px;object-fit:cover;" alt="{{ hh.name }}">
+            {% elif hh.image %}
+              <img src="{{ hh.image.url }}" class="d-block w-100" style="height:340px;object-fit:cover;" alt="{{ hh.name }}">
+            {% endif %}
+            <div class="carousel-caption text-start">
+              <h5>{{ hh.name }}</h5>
+              <p>{{ hh.faculty }} • {{ hh.building }}</p>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      <button class="carousel-control-prev" type="button" data-bs-target="#heroHallCarousel" data-bs-slide="prev"><span class="carousel-control-prev-icon"></span></button>
+      <button class="carousel-control-next" type="button" data-bs-target="#heroHallCarousel" data-bs-slide="next"><span class="carousel-control-next-icon"></span></button>
+    </div>
+    {% endif %}
+    <div class="row align-items-center g-4">
+      <div class="col-md-7">
+        <h1 class="display-6 fw-bold mb-2">LASU Hall Booking System</h1>
+        <p class="lead mb-3">
+          Find the right hall, reserve by date and time, and get instant booking - built for academic scheduling and events.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-success btn-lg" href="{% url 'hall:hall_list' %}"><i class="bi bi-search"></i> Browse halls</a>
+          {% if request.user.is_authenticated %}
+            <a class="btn btn-outline-success btn-lg" href="{% url 'hall:dashboard' %}"><i class="bi bi-speedometer2"></i> Go to dashboard</a>
+          {% else %}
+            <a class="btn btn-outline-success btn-lg" href="{% url 'users:login' %}"><i class="bi bi-box-arrow-in-right"></i> Login</a>
+            <a class="btn btn-light btn-lg" href="{% url 'users:register' %}"><i class="bi bi-person-plus"></i> Create account</a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="col-md-5">
+        <div class="app-card p-3 bg-body-tertiary">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <img src="{% static 'images/lasu_logo.png' %}" alt="LASU logo" style="width:52px;height:52px;object-fit:contain;">
+            <div>
+              <div class="fw-semibold">LASU VENTURES</div>
+              <div class="text-body-secondary small">Event Hall Smart scheduller</div>
+            </div>
+          </div>
+          <ul class="small text-body-secondary mb-0">
+            <li>Time-based reservations</li>
+            <li>Conflict prevention</li>
+            <li>Receipts + verification</li>
+            <li>Notifications and reminders</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-between align-items-end mb-3">
+    <div>
+      <h2 class="h4 mb-1">Featured halls</h2>
+      <div class="text-body-secondary">Popular options across faculties</div>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'hall:hall_list' %}">View all</a>
+  </div>
+
+  <div class="row g-3">
+    {% for hall in halls %}
+      <div class="col-md-6 col-lg-4">
+        <div class="card app-card h-100">
+          {% if hall.gallery_images.first %}
+            <img src="{{ hall.gallery_images.first.image.url }}" class="card-img-top" alt="{{ hall.name }}" style="height:180px;object-fit:cover;">
+          {% elif hall.image %}
+            <img src="{{ hall.image.url }}" class="card-img-top" alt="{{ hall.name }}" style="height:180px;object-fit:cover;">
+          {% endif %}
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <h3 class="h6 mb-1">{{ hall.name }}</h3>
+                <div class="text-body-secondary small">{{ hall.faculty }} • {{ hall.building }}</div>
+              </div>
+              <span class="badge text-bg-success">{{ hall.get_hall_type_display }}</span>
+            </div>
+            <div class="mt-3 small">
+              <div><i class="bi bi-people"></i> Capacity: <strong>{{ hall.capacity }}</strong> students</div>
+              <div><i class="bi bi-cash-coin"></i> ₦<strong>{{ hall.price_per_hour }}</strong>/hour</div>
+            </div>
+          </div>
+          <div class="card-footer bg-transparent border-0 pt-0">
+            <a class="btn btn-outline-success w-100" href="{% url 'hall:hall_detail' hall.pk %}">View & book</a>
+          </div>
+        </div>
+      </div>
+    {% empty %}
+      <div class="col-12">
+        <div class="alert alert-secondary">No halls yet. Add halls in admin to populate the catalog.</div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="d-flex justify-content-between align-items-end mt-4 mb-3">
+    <div>
+      <h2 class="h4 mb-1">Latest Announcements</h2>
+      <div class="text-body-secondary">Official updates from LASU hall administration</div>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'hall:announcements' %}">View all</a>
+  </div>
+  <div class="row g-3">
+    {% for a in announcements %}
+      <div class="col-md-6 col-lg-4">
+        <div class="card app-card h-100">
+          {% if a.image %}
+            <img src="{{ a.image.url }}" class="card-img-top" style="height:170px; object-fit:cover;" alt="{{ a.title }}">
+          {% endif %}
+          <div class="card-body">
+            <div class="fw-semibold">{{ a.title }}</div>
+            <div class="small text-body-secondary mb-2">{{ a.created_at }}</div>
+            <div class="small text-body-secondary">{{ a.content|striptags|truncatechars:120 }}</div>
+          </div>
+        </div>
+      </div>
+    {% empty %}
+      <div class="col-12"><div class="alert alert-secondary">No announcements posted yet.</div></div>
+    {% endfor %}
+  </div>
+{% endblock %}
+

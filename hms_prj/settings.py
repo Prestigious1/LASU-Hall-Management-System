@@ -14,23 +14,25 @@ from pathlib import Path
 import os
 
 from environs import Env
-env = Env()  
-env.read_env()  
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+env = Env()
+env.read_env()
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/3.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-m*t5wynyhd=2udczig6#n&0337+m=ga!p=cglnd-+srqdpq4r2'
+# In production, set SECRET_KEY via environment variables.
+SECRET_KEY = env("DJANGO_SECRET_KEY", default="django-insecure-m*t5wynyhd=2udczig6#n&0337+m=ga!p=cglnd-+srqdpq4r2")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = env.bool("DJANGO_DEBUG", default=True)
 
-ALLOWED_HOSTS = []
+# Hosts
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["127.0.0.1", "localhost", "testserver"])
 
 
 # Application definition
@@ -45,26 +47,23 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
 
-    # Custom Apps
-    'hotel',
-    'booking',
-    'addon',
-    'userauths',
-    'user_dashboard',
+    # Project Apps (rebuilt architecture)
+    'core.apps.CoreConfig',
+    'users',
+    'hall',
+    'reservations.apps.ReservationsConfig',
+    'payments',
+    'notifications.apps.NotificationsConfig',
+    'reports',
 
     # Third Party Apps
     'import_export',
     'crispy_forms',
     'mathfilters',
-    'ckeditor_uploader',
     'django_ckeditor_5',
     'taggit',
     "anymail",
-    'paypal.standard.ipn',
-    'geoip2',
-    'django_user_agents',
-    'storages',
-    'channels',
+    # Removed legacy payment/tracking apps in rebuild
 ]
 
 MIDDLEWARE = [
@@ -77,6 +76,18 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
+# Stable sessions (avoids pickle corruption / "Session data corrupted" after deploys)
+SESSION_ENGINE = "django.contrib.sessions.backends.db"
+SESSION_SERIALIZER = "django.contrib.sessions.serializers.JSONSerializer"
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_SAVE_EVERY_REQUEST = False
+
+# Set True behind HTTPS in production
+SESSION_COOKIE_SECURE = env.bool("SESSION_COOKIE_SECURE", default=False)
+CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=False)
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+
 ROOT_URLCONF = 'hms_prj.urls'
 
 TEMPLATES = [
@@ -86,7 +97,6 @@ TEMPLATES = [
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
-                'hotel.context_processor.default',
                 'django.template.context_processors.debug',
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
@@ -143,6 +153,16 @@ USE_L10N = True
 USE_TZ = True
 
 
+# Security (recommended for production)
+if not DEBUG:
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = env.int("DJANGO_SECURE_HSTS_SECONDS", 60 * 60 * 24 * 30)  # 30 days
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = False
+
+
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/3.2/howto/static-files/
 
@@ -158,31 +178,32 @@ MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
 CKEDITOR_UPLOAD_PATH = 'uploads/'
 
-LOGIN_URL = "userauths:sign-in"
+LOGIN_URL = "users:login"
 
 LOGIN_REDIRECT_URL = ""
 
-LOGOUT_REDIRECT_URL = "userauths:sign-in"
+LOGOUT_REDIRECT_URL = "users:login"
 
-AUTH_USER_MODEL = 'userauths.User'
+AUTH_USER_MODEL = "users.User"
 
-# Stripe 
-STRIPE_PUBLIC_KEY = env("STRIPE_PUBLIC_KEY")
-STRIPE_PRIVATE_KEY = env("STRIPE_PRIVATE_KEY")
-
-# Flutterwave
-FLUTTERWAVE_PUBLIC = env("STRIPE_PRIVATE_KEY")
+# Legacy Stripe keys (unused — payments use Paystack only). Optional so local boot works without them.
+STRIPE_PUBLIC_KEY = env.str("STRIPE_PUBLIC_KEY", "")
+STRIPE_PRIVATE_KEY = env.str("STRIPE_PRIVATE_KEY", "")
 
 # Website Address
-WEBSITE_ADDRESS = env("WEBSITE_ADDRESS")
+WEBSITE_ADDRESS = env.str("WEBSITE_ADDRESS", "http://127.0.0.1:8000")
+
+# Paystack — use .env; fall back to os.environ if needed
+PAYSTACK_PUBLIC_KEY = env.str("PAYSTACK_PUBLIC_KEY", "") or os.getenv("PAYSTACK_PUBLIC_KEY", "")
+PAYSTACK_SECRET_KEY = env.str("PAYSTACK_SECRET_KEY", "") or os.getenv("PAYSTACK_SECRET_KEY", "")
 
 # Anymail
-EMAIL_BACKEND = env("EMAIL_BACKEND")
+EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
 
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="webmaster@localhost")
 ANYMAIL = {
-    "MAILGUN_API_KEY": env("MAILGUN_API_KEY"),
-    "MAILGUN_SENDER_DOMAIN": env("MAILGUN_SENDER_DOMAIN"),  
+    "MAILGUN_API_KEY": env("MAILGUN_API_KEY", default=""),
+    "MAILGUN_SENDER_DOMAIN": env("MAILGUN_SENDER_DOMAIN", default=""),
 }
 
 
@@ -196,38 +217,23 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 
 JAZZMIN_SETTINGS = {
-    # 'site_header': "Grailcavern",
-    'site_brand': "Your #1 marketplace for collectibles.",
-    'site_logo': "assets/imgs/logo.png",
-    'copyright':  "All Right Reserved 2023",
-    # "order_with_respect_to": ["store", 'vendor', "addons" , 'core' ,'userauths'],
-    "welcome_sign": "Welcome to GrailCavern, Login Now.",
+    'site_header': "LASU Hall Booking System",
+    'site_brand': "Lagos State University Hall Management",
+    # Jazzmin expects a path relative to STATIC_URL for static assets
+    'site_logo': "images/lasu_logo.png",
+    'login_logo': "images/lasu_logo.png",
+    'site_icon': "images/favicon.png",
+    'copyright':  "Lagos State University",
+    "welcome_sign": "Welcome to LASU Hall Booking System",
     "topmenu_links": [
 
         {"name": "Home",  "url": "admin:index", "permissions": ["auth.view_user"]},
-        {"name": "Company", "url": "/admin/addons/company/"},
-        {"name": "Users", "url": "/admin/userauths/user/"},
+        {"name": "Users", "url": "/admin/users/user/"},
 
-        # model admin to link to (Permissions checked against model)
-        {"model": "AUTH_USER_MODEL.User"},
-
-        # App with dropdown menu to all its models pages (Permissions checked against models)
-        {"store": "Product"},
+        {"model": "users.User"},
     ],
 
-    # "order_with_respect_to": ["store", "store.Product"],
-
-    "order_with_respect_to": [
-        "hotel",
-        "hotel.Hotel",
-        "hotel.Room",
-        "hotel.Booking",
-        "hotel.BookingDetail",
-        "hotel.Guest",
-        "hotel.RoomServices",
-        "userauths"
-        "addons",
-    ],
+    "order_with_respect_to": ["hall", "reservations", "payments", "notifications", "reports", "users"],
     
     "icons": {
         "admin.LogEntry": "fas fa-file",
@@ -235,18 +241,23 @@ JAZZMIN_SETTINGS = {
         "auth": "fas fa-users-cog",
         "auth.user": "fas fa-user",
 
-        "userauths.User": "fas fa-user",
-        "userauths.Profile":"fas fa-address-card",
-
-        "hotel.Hotel": "fas fa-th",
-        "hotel.Booking":"fas fa-calendar-week",
-        "hotel.BookingDetail":"fas fa-calendar-alt",
-        "hotel.Guest":"fas fa-user",
-        "hotel.Room":"fas fa-bed",
-        "hotel.RoomServices":"fas fa-user-cog",
-        "hotel.Notification":"fas fa-bell",
-        "hotel.Coupon":"fas fa-tag",
-        "hotel.Bookmark":"fas fa-heart",
+        "users.User": "fas fa-user",
+        "hall.Hall": "fas fa-school",
+        "hall.Facility": "fas fa-chair",
+        "hall.HallFacility": "fas fa-link",
+        "hall.HallBookmark": "fas fa-bookmark",
+        "reservations.Reservation": "fas fa-calendar-check",
+        "reservations.ReservationFacility": "fas fa-plus-square",
+        "reservations.Coupon": "fas fa-tag",
+        "reservations.DamageReport": "fas fa-exclamation-triangle",
+        "reservations.Penalty": "fas fa-gavel",
+        "payments.Payment": "fas fa-money-bill-wave",
+        "notifications.Notification": "fas fa-bell",
+        "notifications.BroadcastMessage": "fas fa-bullhorn",
+        "core.AuditLog": "fas fa-clipboard-list",
+        "core.FAQ": "fas fa-question-circle",
+        "core.ContactMessage": "fas fa-envelope-open-text",
+        "core.Announcement": "fas fa-megaphone",
     },
 
 
@@ -274,7 +285,8 @@ JAZZMIN_UI_TWEAKS = {
     "sidebar_nav_legacy_style": False,
     "sidebar_nav_flat_style": False,
     "theme": "cyborg",
-    "dark_mode_theme": "cyborg",
+    # "dark_mode_theme": "cyborg",
+    "default_theme_mode": "dark",
     "button_classes": {
         "primary": "btn-primary",
         "secondary": "btn-secondary",

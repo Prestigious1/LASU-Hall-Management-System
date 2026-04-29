@@ -1,0 +1,51 @@
+{% extends "hall/base.html" %}
+{% block content %}
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+      <h1 class="h4 mb-1">Payments</h1>
+      <div class="text-body-secondary">Track Paystack transactions and download invoices</div>
+    </div>
+  </div>
+
+  <div class="card app-card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>ID</th>
+            <th>Reservation</th>
+            <th class="text-end">Amount</th>
+            <th>Status</th>
+            <th>Reference</th>
+            <th>Created</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in payments %}
+            <tr>
+              <td>
+                <a class="fw-semibold" href="{% url 'payments:payment_detail' p.id %}">#{{ p.id }}</a>
+              </td>
+              <td>{{ p.reservation.booking_reference }}</td>
+              <td class="text-end">₦{{ p.amount }}</td>
+              <td>
+                {% if p.status == "PAID" %}
+                  <span class="badge text-bg-success">{{ p.get_status_display }}</span>
+                {% elif p.status == "FAILED" %}
+                  <span class="badge text-bg-danger">{{ p.get_status_display }}</span>
+                {% else %}
+                  <span class="badge text-bg-warning">{{ p.get_status_display }}</span>
+                {% endif %}
+              </td>
+              <td class="small">{{ p.paystack_reference|default:p.transaction_reference }}</td>
+              <td class="small">{{ p.created_at }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="text-body-secondary p-4">No payments yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}
+
